@@ -1,0 +1,197 @@
+# FILE: config/models.yaml
+# Hyperparameters and training-time policy for every model in the project.
+# Read by src/nlp/train.py, src/deep/train.py, src/ann/train.py,
+# src/ann/tune.py and pipelines/05_*.py..07_*.py.
+# Values here override defaults in each module's builder functions.
+# Every entry carries a `family` tag used by the model registry for version
+# namespacing (artifacts/models/<family>/<name>/<semver>/).
+
+version: 2
+
+# --------------------------------------------------------------------------- #
+# NLP (FlowLang TF-IDF + linear ensemble)
+# --------------------------------------------------------------------------- #
+nlp_flowlang:
+  family: nlp
+  name: flowlang_linear
+  vectorizer:
+    analyzer: "word"
+    char_wb_ngram_range: [3, 5]
+    word_ngram_range: [1, 2]
+    sublinear_tf: true
+    min_df: 3
+    max_features: 100000
+    strip_accents: "unicode"
+    lowercase: true
+  sgd:
+    alpha: 1.0e-5
+    loss: "modified_huber"
+    penalty: "l2"
+    max_iter: 2000
+    tol: 1.0e-4
+    random_state: 1337
+  linear_svc:
+    C: 0.5
+    penalty: "l2"
+    loss: "squared_hinge"
+    dual: true
+    max_iter: 5000
+    random_state: 1337
+  calibration:
+    method: "sigmoid"
+    cv: 3
+  ensemble_weights:
+    sgd: 0.5
+    svc: 0.5
+  explain:
+    top_k_ngrams: 15
+
+# --------------------------------------------------------------------------- #
+# Deep (CNN-LSTM + Autoencoder)
+# --------------------------------------------------------------------------- #
+deep_cnn_lstm:
+  family: deep
+  name: cnn_lstm
+  window: 32
+  n_features: 40
+  conv:
+    filters: [64, 128]
+    kernel_size: 3
+    activation: "relu"
+    padding: "same"
+  bilstm:
+    units: 64
+    merge_mode: "concat"
+  attention:
+    units: 64
+  dense:
+    units: [128]
+    activation: "relu"
+  dropout: 0.3
+  batch_norm: true
+  loss: "focal"
+  focal_gamma: 2.0
+  optimizer: "adam"
+  learning_rate: 1.0e-3
+  batch_size: 512
+  epochs: 30
+  mixed_precision_if_gpu: true
+  early_stopping:
+    monitor: "val_macro_f1"
+    mode: "max"
+    patience: 5
+    min_delta: 1.0e-4
+    restore_best_weights: true
+  class_weight: "balanced"
+
+deep_autoencoder:
+  family: deep
+  name: benign_autoencoder
+  input_dim: 40
+  encoder_layers: [64, 32]
+  latent_dim: 8
+  decoder_layers: [32, 64]
+  activation: "relu"
+  dropout: 0.1
+  batch_norm: true
+  optimizer: "adam"
+  learning_rate: 1.0e-3
+  loss: "mse"
+  batch_size: 512
+  epochs: 25
+  threshold_percentile: 99.5
+  train_only_benign: true
+
+# --------------------------------------------------------------------------- #
+# ANN (sklearn MLP + Keras MLP)
+# --------------------------------------------------------------------------- #
+ann_sklearn_mlp:
+  family: ann
+  name: sklearn_mlp
+  hidden_layer_sizes: [128, 64]
+  activation: "relu"
+  solver: "adam"
+  alpha: 1.0e-4
+  batch_size: "auto"
+  learning_rate: "adaptive"
+  learning_rate_init: 1.0e-3
+  max_iter: 500
+  early_stopping: true
+  validation_fraction: 0.1
+  n_iter_no_change: 10
+  random_state: 1337
+
+ann_keras_mlp:
+  family: ann
+  name: keras_mlp
+  hidden: [256, 128, 64]
+  activation: "relu"
+  dropout: 0.3
+  batch_norm: true
+  optimizer: "adam"
+  learning_rate: 1.0e-3
+  loss: "sparse_categorical_crossentropy"
+  batch_size: 512
+  epochs: 40
+  early_stopping:
+    monitor: "val_macro_f1"
+    mode: "max"
+    patience: 5
+    restore_best_weights: true
+
+ann_tuning_grid:
+  hidden_layer_sizes:
+    - [128, 64]
+    - [256, 128]
+    - [256, 128, 64]
+  alpha: [1.0e-5, 1.0e-4, 1.0e-3]
+  learning_rate_init: [1.0e-3, 5.0e-4]
+  cv_folds: 5
+  scoring: "f1_macro"
+
+# --------------------------------------------------------------------------- #
+# Classical baselines used by the Model Lab and compare table
+# --------------------------------------------------------------------------- #
+baselines:
+  - family: classical
+    name: random_forest
+    n_estimators: 300
+    max_depth: null
+    min_samples_split: 4
+    n_jobs: -1
+    random_state: 1337
+  - family: classical
+    name: xgboost
+    n_estimators: 400
+    max_depth: 6
+    learning_rate: 0.1
+    subsample: 0.9
+    colsample_bytree: 0.9
+    tree_method: "hist"
+    random_state: 1337
+  - family: classical
+    name: logistic_regression
+    C: 1.0
+    max_iter: 1000
+    class_weight: "balanced"
+    random_state: 1337
+
+# --------------------------------------------------------------------------- #
+# Registry promotion policy
+# --------------------------------------------------------------------------- #
+registry:
+  metric: "macro_f1"
+  min_improvement: 0.001
+  require_all_classes_present: true
+  forbid_metric_regression: true
+
+# --------------------------------------------------------------------------- #
+# Explainability backends per model family
+# --------------------------------------------------------------------------- #
+explainers:
+  tree: "shap.TreeExplainer"
+  linear: "shap.LinearExplainer"
+  neural: "shap.KernelExplainer"
+  sklearn_mlp: "lime.lime_tabular.LimeTabularExplainer"
+  nlp: "inherent_coefficient_attribution"
+  kernel_max_samples: 200

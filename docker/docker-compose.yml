@@ -1,0 +1,133 @@
+# FILE: docker/docker-compose.yml
+# CybersecurityEDA orchestration for local development.
+#
+# Usage:
+#   cp .env.example .env
+#   docker compose -f docker/docker-compose.yml up --build
+#
+# Brings up two services:
+#   api       — FastAPI inference service (port 8000)
+#   dashboard — Streamlit dashboard (port 8501), depends on api
+#
+# Both services mount the host data/ and artifacts/ directories so the
+# pipeline outputs remain visible on the host after a container restart.
+# Models are loaded at startup from the mounted artifacts directory, so
+# running the pipelines on the host first is the recommended workflow.
+#
+# Network topology:
+#   dashboard -> api via the internal compose network (http://api:8000)
+#   api -> host via bind mounts (data, artifacts)
+#
+# Environment variables:
+#   MODEL_DIR        — base directory for model artifacts (default: /app/artifacts/models)
+#   ARTIFACTS_DIR    — base directory for artifacts (default: /app/artifacts)
+#   DATA_DIR         — base directory for data (default: /app/data)
+#   RANDOM_STATE     — seed used by all pipelines (default: 1337)
+#   SAMPLE_CAP       — optional override for the per-class sample cap
+#   API_URL          — the dashboard's API base URL (default: http://api:8000)
+#   CEDA_LOG_LEVEL   — INFO | DEBUG | WARNING | ERROR
+#
+# Requires Docker Compose v2.20+ (for `name:` and `depends_on: condition:`).
+
+name: ceda
+
+x-common-env: &common-env
+  PYTHONUNBUFFERED: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+  TZ: "UTC"
+  MODEL_DIR: "/app/artifacts/models"
+  ARTIFACTS_DIR: "/app/artifacts"
+  DATA_DIR: "/app/data"
+  RANDOM_STATE: "1337"
+  CEDA_LOG_LEVEL: "INFO"
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.api
+    image: ceda-api:latest
+    container_name: ceda-api
+    restart: unless-stopped
+    environment:
+      <<: *common-env
+      CEDA_HOST: "0.0.0.0"
+      CEDA_PORT: "8000"
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ../data:/app/data:ro
+      - ../artifacts:/app/artifacts
+      - ../config:/app/config:ro
+    healthcheck:
+      test:
+        - "CMD"
+        - "python"
+        - "-c"
+        - |
+          import urllib.request, sys
+          try:
+              with urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=3) as r:
+                  sys.exit(0 if r.status == 200 else 1)
+          except Exception:
+              sys.exit(1)
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - ceda-net
+    deploy:
+      resources:
+        limits:
+          memory: 4g
+
+  dashboard:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.dashboard
+    image: ceda-dashboard:latest
+    container_name: ceda-dashboard
+    restart: unless-stopped
+    environment:
+      <<: *common-env
+      API_URL: "http://api:8000"
+      STREAMLIT_SERVER_PORT: "8501"
+      STREAMLIT_SERVER_HEADLESS: "true"
+      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+      STREAMLIT_THEME_BASE: "dark"
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - ../data:/app/data:ro
+      - ../artifacts:/app/artifacts:ro
+      - ../config:/app/config:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - "CMD"
+        - "python"
+        - "-c"
+        - |
+          import urllib.request, sys
+          try:
+              with urllib.request.urlopen("http://127.0.0.1:8501/_stcore/health", timeout=3) as r:
+                  sys.exit(0 if r.status == 200 else 1)
+          except Exception:
+              sys.exit(1)
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - ceda-net
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+
+networks:
+  ceda-net:
+    driver: bridge

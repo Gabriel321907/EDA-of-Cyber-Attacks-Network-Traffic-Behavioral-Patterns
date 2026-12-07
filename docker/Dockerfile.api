@@ -1,0 +1,88 @@
+# FILE: docker/Dockerfile.api
+# Multi-stage Dockerfile for the CybersecurityEDA FastAPI service.
+#
+# Build:
+#   docker build -f docker/Dockerfile.api -t ceda-api:latest .
+# Run:
+#   docker run --rm -p 8000:8000 -v "$(pwd)/artifacts:/app/artifacts" ceda-api:latest
+#
+# The image is built from python:3.11-slim, pins the runtime dependencies
+# declared in requirements.txt, installs the project as a non-editable
+# wheel-equivalent, and runs uvicorn as a non-root user.
+#
+# The build context is the *repository root* — the Dockerfile path is
+# selected with -f so the Compose file can share context.
+
+# syntax=docker/dockerfile:1.6
+
+# --------------------------------------------------------------------------- #
+# Stage 1 — wheels
+# --------------------------------------------------------------------------- #
+FROM python:3.11-slim AS wheels
+
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        gcc \
+        g++ \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /wheels
+COPY requirements.txt /wheels/requirements.txt
+RUN pip wheel --no-deps --wheel-dir /wheels/dist -r /wheels/requirements.txt
+
+# --------------------------------------------------------------------------- #
+# Stage 2 — runtime
+# --------------------------------------------------------------------------- #
+FROM python:3.11-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    CEDA_ENV=production \
+    CEDA_HOST=0.0.0.0 \
+    CEDA_PORT=8000
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libgomp1 \
+        ca-certificates \
+        tini \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --shell /bin/bash ceda
+
+COPY --from=wheels /wheels/dist /wheels/dist
+RUN pip install --no-deps /wheels/dist/*.whl && rm -rf /wheels
+
+WORKDIR /app
+
+# Copy only the runtime source — not the data/ directory (mounted at runtime).
+COPY --chown=ceda:ceda config /app/config
+COPY --chown=ceda:ceda src /app/src
+COPY --chown=ceda:ceda api /app/api
+COPY --chown=ceda:ceda dashboard/theme /app/dashboard/theme
+COPY --chown=ceda:ceda dashboard/components /app/dashboard/components
+COPY --chown=ceda:ceda dashboard/__init__.py /app/dashboard/__init__.py 2>/dev/null || true
+
+# Ensure empty artifact directories exist so first-run pipelines can write.
+RUN mkdir -p /app/data/samples /app/data/processed \
+        /app/artifacts/figures /app/artifacts/reports \
+        /app/artifacts/models /app/artifacts/features \
+        /app/artifacts/explain /app/artifacts/logs \
+    && chown -R ceda:ceda /app
+
+USER ceda
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD python -c "import urllib.request,sys; \
+sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"
+
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--log-level", "info"]

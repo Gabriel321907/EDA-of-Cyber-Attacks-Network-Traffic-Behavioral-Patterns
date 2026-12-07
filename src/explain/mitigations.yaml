@@ -1,0 +1,72 @@
+# FILE: src/explain/mitigations.yaml
+# Concrete mitigation actions per canonical attack family.
+#
+# Consumed by src/explain/narrative.py to fill the "recommended actions"
+# slot of the 3–5 sentence explanation, and displayed verbatim on the
+# dashboard's Prediction Console.
+#
+# Guidelines:
+#   * Each entry is a short imperative sentence.
+#   * Order from fastest/cheapest to most invasive.
+#   * Keep the list to 3–6 items — anything longer is not actionable
+#     during incident response.
+#
+# The keys must match the canonical families in config/labels.yaml.
+
+version: 1
+
+mitigations:
+
+  benign:
+    - "No action required; continue routine monitoring."
+    - "Confirm that the flow matches the expected baseline for this host."
+    - "Log the observation for the weekly traffic review."
+
+  brute_force:
+    - "Enable account lockout after 5 failed attempts per 15 minutes."
+    - "Enforce multi-factor authentication on FTP/SSH/HTTP admin endpoints."
+    - "Rate-limit authentication endpoints at the perimeter firewall."
+    - "Block the offending source IPs on the perimeter for 24 hours."
+    - "Review authentication logs for successful logins from the same source."
+
+  dos:
+    - "Enable SYN-cookie protection and connection-rate limits on the targeted service."
+    - "Drop slow-loris connections that exceed the per-IP socket budget."
+    - "Apply a rate-limit rule on the web tier for the affected URI prefix."
+    - "Route suspicious source subnets to the scrubbing tier."
+    - "Verify that the load balancer's queue depth is not yet saturated."
+
+  ddos:
+    - "Activate the upstream DDoS scrubbing service for the target /24."
+    - "Enable anycast/edge filtering for the affected protocol (UDP, HTTP)."
+    - "Raise SYN backlog and TCP keepalive limits only after scrubbing is on."
+    - "Notify the ISP and open an abuse case against the top-5 source ASNs."
+    - "Capture a NetFlow sample of the attack for post-incident analysis."
+
+  web:
+    - "Deploy or refresh the WAF rule set (OWASP CRS, at least PL2)."
+    - "Confirm input validation and parameterised queries on the affected endpoint."
+    - "Rate-limit login and search endpoints at the edge."
+    - "Rotate any session tokens that were active during the incident window."
+    - "Inspect application logs for successful exploitation attempts."
+
+  infiltration:
+    - "Isolate the affected host from the production network segment."
+    - "Pull EDR telemetry and check for lateral movement indicators."
+    - "Review outbound DNS and HTTPS destinations for unknown endpoints."
+    - "Rotate credentials and certificates used by the affected host."
+    - "Escalate to the incident response team with the flow capture."
+
+  botnet:
+    - "Sinkhole the beacon destinations at the internal resolver."
+    - "Quarantine the infected host from the network."
+    - "Scan the local subnet for the same beacon interval and payload size."
+    - "Push updated C2-block lists to the perimeter and EDR."
+    - "Collect the flow capture for reverse engineering of the beacon protocol."
+
+  heartbleed:
+    - "Patch OpenSSL on the affected TLS endpoint immediately."
+    - "Revoke and reissue server certificates used by the endpoint."
+    - "Invalidate all session tickets and user sessions on the affected host."
+    - "Notify downstream services that trust the affected certificate."
+    - "Verify the patch by replaying the Heartbleed probe against the endpoint."

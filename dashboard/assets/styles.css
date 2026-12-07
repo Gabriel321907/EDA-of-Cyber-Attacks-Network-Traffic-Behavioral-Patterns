@@ -1,0 +1,277 @@
+/* FILE: dashboard/assets/styles.css */
+/*
+ * Optional static stylesheet for the CybersecurityEDA dashboard.
+ *
+ * The dashboard injects the same design system at runtime from
+ * `dashboard/theme/cyberpunk.py:get_global_css()`. This file is provided so
+ * the styles can be inspected, edited as plain CSS, and reused outside
+ * Streamlit (e.g. in the `compare.html` report).
+ *
+ * The professional palette and typography match `dashboard/theme/cyberpunk.py`.
+ * Keep the two files in sync if either changes.
+ */
+
+:root {
+  --ceda-bg: #F4F7FA;
+  --ceda-panel: #FFFFFF;
+  --ceda-panel-alt: #F7F9FC;
+  --ceda-grid: #E8EDF3;
+  --ceda-border: #D8E0E8;
+  --ceda-text: #1C2B3A;
+  --ceda-muted: #526477;
+  --ceda-subtle: #748497;
+  --ceda-primary: #2563B8;
+  --ceda-primary-dim: #1E4F91;
+  --ceda-positive: #21805A;
+  --ceda-warning: #9A6700;
+  --ceda-danger: #B42318;
+  --ceda-info: #087E8B;
+  --ceda-neutral: #64748B;
+  --ceda-radius: 10px;
+  --ceda-font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --ceda-font-heading: 'IBM Plex Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --ceda-font-mono: 'JetBrains Mono', 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, 'Courier New', monospace;
+}
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+html,
+body,
+[class*="css"] {
+  font-family: var(--ceda-font-body);
+  color: var(--ceda-text);
+  background-color: var(--ceda-bg);
+}
+
+h1, h2, h3, h4, h5 {
+  font-family: var(--ceda-font-heading);
+  letter-spacing: 0.01em;
+  color: var(--ceda-text);
+}
+
+/* Neutral page surface. */
+.stApp {
+  background-color: var(--ceda-bg);
+}
+
+main .block-container {
+  max-width: 1480px;
+  padding-top: 2rem;
+  padding-bottom: 4rem;
+}
+
+#MainMenu,
+header [data-testid="stToolbar"],
+footer,
+.stDeployButton {
+  visibility: hidden !important;
+  height: 0 !important;
+}
+
+div[data-testid="stSidebarNav"] {
+  display: none !important;
+}
+
+section[data-testid="stSidebar"] {
+  background-color: var(--ceda-panel);
+  border-right: 1px solid var(--ceda-border);
+}
+
+section[data-testid="stSidebar"] * {
+  color: var(--ceda-text) !important;
+}
+
+section[data-testid="stSidebar"] hr {
+  border-color: var(--ceda-border);
+}
+
+.ceda-nav-group {
+  margin: 12px 0 5px;
+  color: var(--ceda-subtle);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.ceda-page-header {
+  padding-bottom: 18px;
+  margin: 0 0 24px;
+  border-bottom: 1px solid var(--ceda-border);
+}
+
+.ceda-page-eyebrow {
+  margin: 0 0 5px;
+  color: var(--ceda-primary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ceda-page-title {
+  margin: 0;
+  color: var(--ceda-text);
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.ceda-page-subtitle {
+  max-width: 76ch;
+  margin: 9px 0 0;
+  color: var(--ceda-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.ceda-card {
+  background-color: var(--ceda-panel);
+  border: 1px solid var(--ceda-border);
+  border-radius: var(--ceda-radius);
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(20, 42, 64, 0.04);
+}
+
+.ceda-card h3 {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ceda-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.ceda-card p {
+  margin: 0;
+  color: var(--ceda-text);
+}
+
+.ceda-kpi {
+  background-color: var(--ceda-panel);
+  border: 1px solid var(--ceda-border);
+  border-left: 3px solid var(--ceda-primary);
+  border-radius: var(--ceda-radius);
+  padding: 14px 18px;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 8px rgba(20, 42, 64, 0.04);
+}
+
+.ceda-kpi .label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ceda-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 4px;
+}
+
+.ceda-kpi .value {
+  font-family: var(--ceda-font-mono);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--ceda-text);
+  line-height: 1.15;
+}
+
+.ceda-kpi .delta {
+  font-family: var(--ceda-font-mono);
+  font-size: 11px;
+  color: var(--ceda-positive);
+  margin-top: 4px;
+}
+
+.ceda-log {
+  background-color: var(--ceda-panel-alt);
+  border: 1px solid var(--ceda-border);
+  border-radius: var(--ceda-radius);
+  padding: 12px 14px;
+  font-family: var(--ceda-font-mono);
+  font-size: 12px;
+  color: var(--ceda-text);
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.ceda-log .ts { color: var(--ceda-muted); }
+.ceda-log .lvl-info { color: var(--ceda-info); }
+.ceda-log .lvl-warn { color: var(--ceda-warning); }
+.ceda-log .lvl-error { color: var(--ceda-danger); }
+
+.ceda-chip {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--ceda-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ceda-chip.benign {
+  background: rgba(63, 185, 124, 0.12);
+  color: var(--ceda-positive);
+  border: 1px solid rgba(63, 185, 124, 0.35);
+}
+
+.ceda-chip.suspicious {
+  background: rgba(229, 177, 60, 0.12);
+  color: var(--ceda-warning);
+  border: 1px solid rgba(229, 177, 60, 0.35);
+}
+
+.ceda-chip.malicious {
+  background: rgba(227, 93, 93, 0.12);
+  color: var(--ceda-danger);
+  border: 1px solid rgba(227, 93, 93, 0.35);
+}
+
+[data-testid="stTabs"] button[role="tab"] {
+  font-family: var(--ceda-font-body);
+  color: var(--ceda-muted);
+  font-weight: 500;
+}
+
+[data-testid="stTabs"] button[aria-selected="true"] {
+  color: var(--ceda-primary);
+  border-bottom-color: var(--ceda-primary);
+}
+
+.stButton > button {
+  background-color: var(--ceda-panel);
+  color: var(--ceda-text);
+  border: 1px solid var(--ceda-border);
+  border-radius: 8px;
+  font-family: var(--ceda-font-body);
+  font-weight: 500;
+}
+
+.stButton > button:hover {
+  background-color: #EFF5FC;
+  border-color: #9EB9DA;
+  color: var(--ceda-primary);
+}
+
+.streamlit-expanderHeader {
+  font-family: var(--ceda-font-body);
+  font-weight: 500;
+  color: var(--ceda-muted);
+}
+
+[data-testid="stDataFrame"] [role="gridcell"] {
+  font-family: var(--ceda-font-mono);
+  font-size: 12px;
+}
+
+/* Respect the user's reduced-motion preference. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

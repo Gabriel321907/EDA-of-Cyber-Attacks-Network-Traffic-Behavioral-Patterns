@@ -1,0 +1,227 @@
+# FILE: config/labels.yaml
+# Raw-label -> canonical label + coarse family mapping for CSE-CIC-IDS2018.
+#
+# The ten raw CSVs carry a label column (" Label", "Label ", "Label") whose
+# values are dirty: leading/trailing whitespace, hyphens vs spaces, mixed case,
+# and inconsistent spelling ("Infilteration"). This file is the single source
+# of truth for normalisation. src/ingest/schema.py loads it and builds
+# LABLE_ALIASES, used by every downstream stage.
+#
+# Structure:
+#   families: canonical family ids and their severity class.
+#   aliases:  list of {raw, label, family} entries. ``raw`` matching is
+#             case-insensitive, whitespace-normalised, and hyphen/underscore
+#             insensitive (see schema.normalise_raw_label).
+#
+# Any raw label not present here raises UnknownLabelError at ingest time —
+# silent fallback to "benign" is forbidden.
+
+version: 1
+
+# --------------------------------------------------------------------------- #
+# Canonical families
+# --------------------------------------------------------------------------- #
+families:
+  benign:
+    display: "Benign"
+    severity: 0
+    color: "#7FA6B8"
+  brute_force:
+    display: "Brute Force"
+    severity: 50
+    color: "#FFB020"
+  dos:
+    display: "Denial of Service"
+    severity: 65
+    color: "#FF7A00"
+  ddos:
+    display: "Distributed DoS"
+    severity: 80
+    color: "#FF3B3B"
+  web:
+    display: "Web Attacks"
+    severity: 55
+    color: "#FF2E97"
+  infiltration:
+    display: "Infiltration"
+    severity: 90
+    color: "#9D4EDD"
+  botnet:
+    display: "Botnet"
+    severity: 60
+    color: "#00C2A8"
+  heartbleed:
+    display: "Heartbleed"
+    severity: 95
+    color: "#FF0055"
+
+# --------------------------------------------------------------------------- #
+# Alias table. ``raw`` is the exact string as it appears in the CSV
+# (already BOM-stripped by the reader). Matching in schema.py is tolerant of
+# case/whitespace/hyphen differences, so the values below are the canonical
+# spelling the project uses in docs and reports.
+# --------------------------------------------------------------------------- #
+aliases:
+
+  # ---- Benign ------------------------------------------------------------- #
+  - raw: "Benign"
+    label: "benign"
+    family: "benign"
+  - raw: "BENIGN"
+    label: "benign"
+    family: "benign"
+  - raw: "Benign "
+    label: "benign"
+    family: "benign"
+
+  # ---- FTP / SSH brute force --------------------------------------------- #
+  - raw: "FTP-BruteForce"
+    label: "ftp_bruteforce"
+    family: "brute_force"
+  - raw: "FTP BruteForce"
+    label: "ftp_bruteforce"
+    family: "brute_force"
+  - raw: "FTP-Bruteforce"
+    label: "ftp_bruteforce"
+    family: "brute_force"
+  - raw: "SSH-Bruteforce"
+    label: "ssh_bruteforce"
+    family: "brute_force"
+  - raw: "SSH BruteForce"
+    label: "ssh_bruteforce"
+    family: "brute_force"
+  - raw: "SSH-BruteForce"
+    label: "ssh_bruteforce"
+    family: "brute_force"
+
+  # ---- DoS --------------------------------------------------------------- #
+  - raw: "DoS attacks-GoldenEye"
+    label: "dos_goldeneye"
+    family: "dos"
+  - raw: "DoS-GoldenEye"
+    label: "dos_goldeneye"
+    family: "dos"
+  - raw: "DoS GoldenEye"
+    label: "dos_goldeneye"
+    family: "dos"
+  - raw: "DoS attacks-Slowloris"
+    label: "dos_slowloris"
+    family: "dos"
+  - raw: "DoS-Slowloris"
+    label: "dos_slowloris"
+    family: "dos"
+  - raw: "DoS Slowloris"
+    label: "dos_slowloris"
+    family: "dos"
+  - raw: "DoS attacks-Hulk"
+    label: "dos_hulk"
+    family: "dos"
+  - raw: "DoS-Hulk"
+    label: "dos_hulk"
+    family: "dos"
+  - raw: "DoS Hulk"
+    label: "dos_hulk"
+    family: "dos"
+  - raw: "DoS attacks-SlowHTTPTest"
+    label: "dos_slowhttptest"
+    family: "dos"
+  - raw: "DoS-SlowHTTPTest"
+    label: "dos_slowhttptest"
+    family: "dos"
+  - raw: "DoS SlowHTTPTest"
+    label: "dos_slowhttptest"
+    family: "dos"
+  - raw: "DoS-SlowHTTPTest" # or whatever the exact string is
+    label: "dos_slowhttptest"
+    family: "dos"
+
+  # ---- DDoS -------------------------------------------------------------- #
+  - raw: "DDoS attack-LOIC-UDP"
+    label: "ddos_loic_udp"
+    family: "ddos"
+  - raw: "DDoS-LOIC-UDP"
+    label: "ddos_loic_udp"
+    family: "ddos"
+  - raw: "DDoS LOIC-UDP"
+    label: "ddos_loic_udp"
+    family: "ddos"
+  - raw: "DDoS attacks-LOIC-HTTP"
+    label: "ddos_loic_http"
+    family: "ddos"
+  - raw: "DDoS-LOIC-HTTP"
+    label: "ddos_loic_http"
+    family: "ddos"
+  - raw: "DDoS LOIC-HTTP"
+    label: "ddos_loic_http"
+    family: "ddos"
+  - raw: "DDOS attack-HOIC"
+    label: "ddos_hoic"
+    family: "ddos"
+  - raw: "DDoS-HOIC"
+    label: "ddos_hoic"
+    family: "ddos"
+  - raw: "DDoS HOIC"
+    label: "ddos_hoic"
+    family: "ddos"
+  - raw: "DDoS attack-HOIC"
+    label: "ddos_hoic"
+    family: "ddos"
+
+  # ---- Web attacks ------------------------------------------------------- #
+  - raw: "Brute Force -Web"
+    label: "web_bruteforce"
+    family: "web"
+  - raw: "Brute Force-Web"
+    label: "web_bruteforce"
+    family: "web"
+  - raw: "Brute Force Web"
+    label: "web_bruteforce"
+    family: "web"
+  - raw: "Brute Force -XSS"
+    label: "web_xss"
+    family: "web"
+  - raw: "Brute Force-XSS"
+    label: "web_xss"
+    family: "web"
+  - raw: "Brute Force XSS"
+    label: "web_xss"
+    family: "web"
+  - raw: "XSS"
+    label: "web_xss"
+    family: "web"
+  - raw: "SQL Injection"
+    label: "web_sqli"
+    family: "web"
+  - raw: "SQL-Injection"
+    label: "web_sqli"
+    family: "web"
+  - raw: "SQLi"
+    label: "web_sqli"
+    family: "web"
+
+  # ---- Infiltration ------------------------------------------------------ #
+  - raw: "Infilteration"
+    label: "infiltration"
+    family: "infiltration"
+  - raw: "Infiltration"
+    label: "infiltration"
+    family: "infiltration"
+  - raw: "Infilteration "
+    label: "infiltration"
+    family: "infiltration"
+
+  # ---- Botnet ------------------------------------------------------------ #
+  - raw: "Bot"
+    label: "bot"
+    family: "botnet"
+  - raw: "Botnet"
+    label: "botnet"
+    family: "botnet"
+  - raw: "Botnet ARES"
+    label: "botnet_ares"
+    family: "botnet"
+
+  # ---- Heartbleed -------------------------------------------------------- #
+  - raw: "Heartbleed"
+    label: "heartbleed"
+    family: "heartbleed"

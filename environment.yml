@@ -1,0 +1,97 @@
+# FILE: environment.yml
+# Conda environment specification for CybersecurityEDA.
+#
+# Usage:
+#   conda env create -f environment.yml
+#   conda activate ceda
+#   python -m pip install -r requirements.txt
+#
+# This file mirrors requirements.txt. The conda section provides only
+# the packages that benefit from conda's binary wheels (numpy, scipy,
+# pandas, matplotlib). Everything else is installed by pip because
+# conda's versions lag behind the pins in requirements.txt.
+#
+# Environment assumption: Python 3.10 – 3.12 with pandas 2.x.
+# Python 3.14 + pandas 3.x breaks the schema coercion (see ADR-013).
+
+name: ceda
+
+channels:
+  - conda-forge
+  - defaults
+
+dependencies:
+  # ------------------------------------------------------------------------- #
+  # Interpreter
+  # ------------------------------------------------------------------------- #
+  - python=3.11
+
+  # ------------------------------------------------------------------------- #
+  # Binary-friendly packages (conda wheels)
+  # ------------------------------------------------------------------------- #
+  - numpy=2.4.6
+  - pandas=2.3.3
+  - pyarrow=17.0.0
+  - scipy=1.17.1
+  - scikit-learn=1.9.1
+  - matplotlib=3.9.2
+  - pyyaml=6.0.2
+  - joblib=1.6.0
+  - pillow=10.4.0
+  - tini=0.19.0
+
+  # ------------------------------------------------------------------------- #
+  # Dev tooling (conda-first)
+  # ------------------------------------------------------------------------- #
+  - pytest=8.3.3
+  - pytest-cov=5.0.0
+  - mypy=1.11.2
+  - ruff=0.6.8
+
+  # ------------------------------------------------------------------------- #
+  # pip handles the rest (Streamlit, FastAPI, plotly, shap, lime, reportlab)
+  # ------------------------------------------------------------------------- #
+  - pip
+  - pip:
+      # Core
+      - imbalanced-learn==0.12.4
+      # Plotting / dashboard
+      - plotly==5.23.0
+      - kaleido==0.2.1
+      - streamlit==1.38.0
+      - altair==5.4.1
+      # API
+      - fastapi==0.114.2
+      - uvicorn[standard]==0.30.6
+      - pydantic==2.9.2
+      - httpx==0.27.2
+      - python-multipart==0.0.9
+      - itsdangerous==2.2.0
+      # Explainability
+      - shap==0.46.0
+      - lime==0.2.0.1
+      # PDF
+      - reportlab==4.2.2
+      # Date parsing
+      - python-dateutil==2.9.0.post0
+      # Optional deep models (uncomment to install TensorFlow)
+      # - tensorflow==2.15.0
+      # - keras==2.15.0
+
+variables:
+  PYTHONUNBUFFERED: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+  CEDA_ENV: "development"
+
+# --------------------------------------------------------------------------- #
+# Post-install hooks (informational; run manually after activation)
+# --------------------------------------------------------------------------- #
+# After `conda activate ceda`, always verify:
+#
+#   python --version                                 # must print 3.11.x
+#   python -c "import pandas; print(pandas.__version__)"   # must print 2.x.x
+#
+# Then run:
+#
+#   python pipelines/01_ingest.py
+#   ... through pipelines/09_export_artifacts.py

@@ -1,0 +1,265 @@
+# FILE: src/hybrid/rules.yaml
+# Declarative detection rules for the hybrid engine.
+#
+# Loaded by src/hybrid/rules.py:load_rules() (default path is this file).
+# Predicate grammar (see src/hybrid/rules.py module docstring):
+#   {"kind": "threshold", "feature": <name>, "op": ">=|>|<=|<", "value": <num>}
+#   {"kind": "between",   "feature": <name>, "lo": <num>, "hi": <num>}
+#   {"kind": "in",        "feature": <name>, "values": [<v>, ...]}
+#   {"kind": "eq",        "feature": <name>, "value": <v>}
+#   {"kind": "neq",       "feature": <name>, "value": <v>}
+#   {"kind": "and",       "predicates": [<pred>, ...]}
+#   {"kind": "or",        "predicates": [<pred>, ...]}
+#
+# Rule fields:
+#   id          stable identifier (surfaces in verdicts and narratives)
+#   family      canonical family id (must match config/labels.yaml)
+#   severity    contribution weight in [0, 1]
+#   description one-line human summary
+#   predicate   the declarative condition
+#   attack_ref  optional MITRE ATT&CK technique id
+#
+# Every rule references canonical column names produced by src/ingest/schema.py
+# and enriched by src/features/engineering.py. Rules whose required columns are
+# absent from a given frame are logged at debug level and skipped without
+# affecting the remaining rules.
+
+version: 1
+
+# --------------------------------------------------------------------------- #
+# Brute force
+# --------------------------------------------------------------------------- #
+rules:
+
+  - id: R_BRUTE_FTP
+    family: brute_force
+    severity: 0.55
+    attack_ref: "T1110.001"
+    description: >
+      FTP login attempt: high per-flow forward packets on the standard FTP
+      port with short duration and low backward payload — a classic
+      credential brute-force shape.
+    predicate:
+      kind: and
+      predicates:
+        - { kind: "eq", feature: "dst_port", value: 21 }
+        - { kind: "threshold", feature: "tot_fwd_pkts", op: ">=", value: 4.0 }
+        - { kind: "threshold", feature: "flow_duration", op: "<=", value: 5_000_000.0 }
+
+  - id: R_BRUTE_SSH
+    family: brute_force
+    severity: 0.60
+    attack_ref: "T1110.001"
+    description: >
+      SSH login attempt: high SYN count on port 22 with short flow duration
+      and repeated RST flags from failed authentication cycles.
+    predicate:
+      kind: and
+      predicates:
+        - { kind: "eq", feature: "dst_port", value: 22 }
+        - { kind: "threshold", feature: "syn_flag_cnt", op: ">=", value: 3.0 }
+        - { kind: "threshold", feature: "flow_duration", op: "<=", value: 10_000_000.0 }
+
+  # --------------------------------------------------------------------------- #
+  # DoS (single origin)
+  # --------------------------------------------------------------------------- #
+  - id: R_DOS_GOLDENEYE
+    family: dos
+    severity: 0.60
+    attack_ref: "T1498.001"
+    description: >
+      GoldenEye-style DoS: sustained HTTP request bursts from a single
+      origin — high forward packets, low backward bytes and elevated PSH
+      flags.
+    predicate:
+      kind: and
+      predicates:
+        - { kind: "threshold", feature: "tot_fwd_pkts", op: ">=", value: 20.0 }
+        - { kind: "threshold", feature: "fwd_byte_ratio", op: ">=", value: 0.85 }
+        - { kind: "threshold", feature: "psh_flag_cnt", op: ">=", value: 2.0 }
+
+  - id: R_DOS_SLOWLORIS
+    family: dos
+    severity: 0.55
+    attack_ref: "T1499.001"
+    description: >
+      Slowloris-style DoS: very long-lived connections with tiny forward
+      payloads, few packets per second, and near-zero backward traffic.
+    predicate:
+      kind: and
+      predicates:
+        - { kind: "threshold", feature: "flow_duration", op: ">=", value: 30_000_000.0 }
+        - { kind: "threshold", feature: "packets_per_second", op: "<=", value: 5.0 }
+        - { kind: "threshold", feature: "bytes_per_second", op: "<=", value: 500.0 }
+
+  - id: R_DOS_HULK
+    family: dos
+    severity: 0.70
+    attack_ref: "T1498.001"
+    description: >
+      Hulk-style DoS: extremely high packets per second, dominant forward
+      byte ratio and no meaningful backward payload.
+    predicate:
+      kind: and
+      predicates:
+        - { kind: "threshold", feature: "packets_per_second", op: ">=", value: 3_000.0 }
+        - { kind: "threshold", feature: "fwd_byte_ratio", op: ">=", value: 0.9 }
+
+  - id: R_DOS_SLOWHTTPTEST
+    family: dos
+    severity: 0.50
+    attack_ref: "T1499.001"
+    description: >
+      SlowHTTPTest DoS: sustained low-rate connections to HTTP ports with
+      large forward-to-backward byte imbalance.
+    predicate:
+      kind: and
+      predicates:
+        - { kind: "in", feature: "dst_port", values: [80, 8080, 443] }
+        - { kind: "threshold", feature: "fwd_byte_ratio", op: ">=", value: 0.85 }
+        - { kind: "threshold", feature: "packets_per_second", op: "<=", value: 50.0 }
+
+  # --------------------------------------------------------------------------- #
+  # DDoS (many origins — detected via aggregate signal)
+  # --------------------------------------------------------------------------- #
+  - id: R_DDOS_LOIC
+    family: ddos
+    severity: 0.75
+    attack_ref: "T1498.002"
+    description: >
+      LOIC-family DDoS: extremely high packets per second, dominant
+      forward byte ratio, and elevated SYN + ACK flag counts from many
+      concurrent sources.
+    predicate:
+      kind: and
+      predicates:
+        - { kind: "threshold", feature: "packets_per_second", op: ">=", value: 10_000.0 }
+        - { kind: "threshold", feature: "syn_flag_cnt", op: ">=", value: 5.0 }
+        - { kind: "threshold", feature: "fwd_byte_ratio", op: ">=", value: 0.85 }
+
+  - id: R_DDOS_HOIC
+    family: ddos
+    severity: 0.80
+    attack_ref: "T1498.002"
+    description: >
+      HOIC-family DDoS: extreme packets per second and total bytes,
+      sustained across distributed origins.
+    predicate:
+      kind: and
+      predicates:
+        - { kind: "threshold", feature: "packets_per_second", op: ">=", value: 5_000.0 }
+        - { kind: "threshold", feature: "total_bytes", op: ">=", value: 100_000.0 }
+
+  # --------------------------------------------------------------------------- #
+  # Web attacks
+  # --------------------------------------------------------------------------- #
+  - id: R_WEB_SQLI
+    family: web
+    severity: 0.55
+    attack_ref: "T1190"
+    description: >
+      SQL-injection shape: HTTP/HTTPS traffic with strong forward-byte
+      asymmetry, multiple PSH flags and long forward payloads.
+    predicate:
+      kind: and
+      predicates:
+        - { kind: "in", feature: "dst_port", values: [80, 443, 8080] }
+        - { kind: "threshold", feature: "fwd_byte_ratio", op: ">=", value: 0.9 }
+        - { kind: "threshold", feature: "total_bytes", op: ">=", value: 1_000.0 }
+
+  - id: R_WEB_XSS
+    family: web
+    severity: 0.45
+    attack_ref: "T1059.007"
+    description: >
+      Cross-site scripting shape: many small forward packets to HTTP
+      endpoints with low backward response sizes.
+    predicate:
+      kind: and
+      predicates:
+        - { kind: "in", feature: "dst_port", values: [80, 8080] }
+        - { kind: "threshold", feature: "tot_fwd_pkts", op: ">=", value: 4.0 }
+        - { kind: "threshold", feature: "bytes_per_packet_fwd", op: "<=", value: 200.0 }
+
+  - id: R_WEB_BRUTEFORCE
+    family: web
+    severity: 0.45
+    attack_ref: "T1110.003"
+    description: >
+      HTTP credential brute-force shape: short HTTP flows with repeated
+      SYN and RST flags.
+    predicate:
+      kind: and
+      predicates:
+        - { kind: "in", feature: "dst_port", values: [80, 443, 8080] }
+        - { kind: "threshold", feature: "syn_flag_cnt", op: ">=", value: 2.0 }
+        - { kind: "threshold", feature: "rst_flag_cnt", op: ">=", value: 1.0 }
+
+  # --------------------------------------------------------------------------- #
+  # Infiltration
+  # --------------------------------------------------------------------------- #
+  - id: R_INFILTRATION_TUNNEL
+    family: infiltration
+    severity: 0.65
+    attack_ref: "T1572"
+    description: >
+      Possible covert tunnelling: high-entropy destination port (>=1024),
+      sustained long-lived flow and low per-second bytes.
+    predicate:
+      kind: and
+      predicates:
+        - { kind: "threshold", feature: "dst_port", op: ">=", value: 1024.0 }
+        - { kind: "threshold", feature: "flow_duration", op: ">=", value: 5_000_000.0 }
+        - { kind: "threshold", feature: "bytes_per_second", op: "<=", value: 1_000.0 }
+
+  # --------------------------------------------------------------------------- #
+  # Botnet / C2
+  # --------------------------------------------------------------------------- #
+  - id: R_BOTNET_BEACON
+    family: botnet
+    severity: 0.55
+    attack_ref: "T1071.001"
+    description: >
+      Beaconing shape: very small flows (a handful of forward packets)
+      with consistent tiny backward responses.
+    predicate:
+      kind: and
+      predicates:
+        - { kind: "threshold", feature: "tot_fwd_pkts", op: "<=", value: 3.0 }
+        - { kind: "threshold", feature: "total_bytes", op: "<=", value: 500.0 }
+        - { kind: "threshold", feature: "tot_bwd_pkts", op: ">=", value: 1.0 }
+
+  # --------------------------------------------------------------------------- #
+  # Heartbleed
+  # --------------------------------------------------------------------------- #
+  - id: R_HEARTBLEED
+    family: heartbleed
+    severity: 0.85
+    attack_ref: "T1190"
+    description: >
+      Heartbleed shape: HTTPS flow with extreme backward byte dominance —
+      the victim leaks memory in response to a short heartbeat request.
+    predicate:
+      kind: and
+      predicates:
+        - { kind: "eq", feature: "dst_port", value: 443 }
+        - { kind: "threshold", feature: "fwd_byte_ratio", op: "<=", value: 0.2 }
+        - { kind: "threshold", feature: "total_bytes", op: ">=", value: 5_000.0 }
+
+  # --------------------------------------------------------------------------- #
+  # Sanity: benign baseline
+  # --------------------------------------------------------------------------- #
+  - id: R_BENIGN_BASELINE
+    family: benign
+    severity: 0.0
+    attack_ref: ""
+    description: >
+      Sanity baseline: symmetric bidirectional traffic, no dominant flags.
+      Used only so that a benign flow can score a non-zero rule match
+      count for the dashboard; contributes nothing to severity.
+    predicate:
+      kind: and
+      predicates:
+        - { kind: "between", feature: "fwd_byte_ratio", lo: 0.3, hi: 0.7 }
+        - { kind: "threshold", feature: "rst_flag_cnt", op: "<=", value: 1.0 }
+        - { kind: "threshold", feature: "packets_per_second", op: "<=", value: 1_000.0 }

@@ -1,0 +1,211 @@
+# FILE: config/config.yaml
+# Global runtime configuration for CybersecurityEDA.
+# All values here are loaded once by src/utils/io.py:load_config() and
+# consumed throughout the pipeline. No module should hardcode these.
+
+project:
+  name: "CybersecurityEDA"
+  version: "0.1.0"
+  description: >
+    Exploratory Data Analysis of Cyber Attacks, Network Traffic &
+    Behavioral Patterns with hybrid ML detection and explanation.
+
+# ------------------------------------------------------------------ #
+# Reproducibility
+# ------------------------------------------------------------------ #
+seed:
+  random_state: 1337
+  numpy_seed: 1337
+  tensorflow_seed: 1337
+
+# ------------------------------------------------------------------ #
+# Ingest / sampling
+# ------------------------------------------------------------------ #
+ingest:
+  # CSE-CIC-IDS2018 raw filenames (exactly the 10 files expected in data/raw)
+  files:
+    - "Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv"
+    - "Thursday-15-02-2018_TrafficForML_CICFlowMeter.csv"
+    - "Friday-16-02-2018_TrafficForML_CICFlowMeter.csv"
+    - "Tuesday-20-02-2018_TrafficForML_CICFlowMeter.csv"
+    - "Wednesday-21-02-2018_TrafficForML_CICFlowMeter.csv"
+    - "Thursday-22-02-2018_TrafficForML_CICFlowMeter.csv"
+    - "Friday-23-02-2018_TrafficForML_CICFlowMeter.csv"
+    - "Wednesday-28-02-2018_TrafficForML_CICFlowMeter.csv"
+    - "Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv"
+    - "Friday-02-03-2018_TrafficForML_CICFlowMeter.csv"
+  encoding: "utf-8-sig"          # strip the UTF-8 BOM
+  chunksize: 200000
+  # Per-file stratified cap used to build data/samples (documented in manifest)
+  per_file_sample_cap: 500000
+  # Global cap per class after concatenation (memory safety)
+  per_class_cap: 150000
+  dedupe_keep: "first"
+  # Columns used to build the dedupe row hash (never Timestamp)
+  dedupe_hash_features:
+    - "Dst Port"
+    - "Protocol"
+    - "Flow Duration"
+    - "Tot Fwd Pkts"
+    - "Tot Bwd Pkts"
+    - "Src IP"
+    - "Dst IP"
+
+# ------------------------------------------------------------------ #
+# Cleaning
+# ------------------------------------------------------------------ #
+cleaning:
+  drop_columns:
+    - "Timestamp"
+    - "Flow ID"
+    - "Src IP"
+    - "Dst IP"
+  non_feature_columns:
+    - "Timestamp"
+    - "Flow ID"
+    - "Src IP"
+    - "Dst IP"
+    - "Dst Port"
+  inf_tokens: ["Infinity", "-Infinity", "inf", "-inf", "Inf", "-Inf"]
+  nan_tokens: ["NaN", "nan", "NA", "N/A", ""]
+  variance_threshold: 1.0e-6
+  impute_strategy: "median"      # per family (Benign / Attack coarse group)
+  scaler: "standard"
+  outlier:
+    iqr_k: 3.0
+    isolation_forest:
+      n_estimators: 200
+      contamination: 0.02
+      random_state: 1337
+    flag_only: true              # never delete rows
+
+# ------------------------------------------------------------------ #
+# Features
+# ------------------------------------------------------------------ #
+features:
+  mi_top_k: 40
+  rfe_k_values: [10, 20, 40]
+  rf_n_estimators: 200
+  spearman_redundancy_threshold: 0.95
+  pca_components: 3
+  tsne_sample: 20000
+  tsne_perplexity: 30
+  umap_available_if_installed: true
+
+# ------------------------------------------------------------------ #
+# NLP (FlowLang)
+# ------------------------------------------------------------------ #
+nlp:
+  quantile_buckets: 5
+  tfidf:
+    char_wb_ngram_range: [3, 5]
+    word_ngram_range: [1, 2]
+    sublinear_tf: true
+    min_df: 3
+    max_features: 100000
+  classifier:
+    sgd_alpha: 1.0e-5
+    sgd_loss: "modified_huber"
+    max_iter: 2000
+    linear_svc_c: 0.5
+    calibration_cv: 3
+    ngram_top_k: 15
+
+# ------------------------------------------------------------------ #
+# Deep learning
+# ------------------------------------------------------------------ #
+deep:
+  window: 32
+  batch_size: 512
+  epochs: 30
+  learning_rate: 1.0e-3
+  dropout: 0.3
+  focal_loss:
+    gamma: 2.0
+  early_stopping:
+    monitor: "val_macro_f1"
+    patience: 5
+    min_delta: 1.0e-4
+  autoencoder:
+    latent_dim: 8
+    threshold_percentile: 99.5
+    epochs: 25
+    batch_size: 512
+
+# ------------------------------------------------------------------ #
+# ANN (sklearn + Keras)
+# ------------------------------------------------------------------ #
+ann:
+  sklearn_mlp:
+    hidden_layer_sizes: [128, 64]
+    alpha: 1.0e-4
+    learning_rate_init: 1.0e-3
+    max_iter: 500
+    early_stopping: true
+  keras_mlp:
+    hidden: [256, 128, 64]
+    dropout: 0.3
+    learning_rate: 1.0e-3
+    epochs: 40
+    batch_size: 512
+  cv_folds: 5
+
+# ------------------------------------------------------------------ #
+# Hybrid / fusion
+# ------------------------------------------------------------------ #
+hybrid:
+  risk_weights:
+    rule_hit: 0.30
+    anomaly: 0.20
+    model_confidence: 0.30
+    family_severity: 0.20
+  verdict_thresholds:
+    benign_max: 30
+    suspicious_max: 70     # above 70 => MALICIOUS
+  family_severity:
+    benign: 0
+    botnet: 60
+    brute_force: 50
+    dos: 65
+    ddos: 80
+    web: 55
+    infiltration: 90
+    heartbleed: 95
+
+# ------------------------------------------------------------------ #
+# Evaluation
+# ------------------------------------------------------------------ #
+evaluation:
+  shap_kernel_max_samples: 200
+  latency_iters: 100
+  calibration_bins: 15
+  report_card_format: ["json", "md", "pdf"]
+
+# ------------------------------------------------------------------ #
+# Registry
+# ------------------------------------------------------------------ #
+registry:
+  promote_metric: "macro_f1"
+  promote_requires_improvement: true
+
+# ------------------------------------------------------------------ #
+# API
+# ------------------------------------------------------------------ #
+api:
+  host: "0.0.0.0"
+  port: 8000
+  rate_limit_per_min: 120
+  cors_origins:
+    - "http://localhost:8501"
+    - "http://127.0.0.1:8501"
+
+# ------------------------------------------------------------------ #
+# Dashboard
+# ------------------------------------------------------------------ #
+dashboard:
+  api_url: "http://localhost:8000"
+  live_monitor:
+    flow_per_sec: 5
+    window_seconds: 60
+    drift_psi_threshold: 0.20
+  theme: "professional"
